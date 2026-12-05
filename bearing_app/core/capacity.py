@@ -91,10 +91,12 @@ def contact_pressure(shape: str, B: float, L: float, V: float, Mb: float = 0.0,
                      Ml: float = 0.0) -> Dict[str, float]:
     """The linear contact pressure under the full base.
 
-    Inside the kern (e ≤ B/6 in both directions) the pressure is trapezoidal,
-    q = V/A·(1 ± 6e_B/B ± 6e_L/L). Outside it the base lifts, and for an
-    eccentricity in one direction only the pressure is the triangular
-    q_max = 2V/(3·L·(B/2 − e)) over a contact length of 3(B/2 − e).
+    Inside the kern the pressure is trapezoidal: e ≤ B/6 in both directions
+    for a rectangle, q = V/A·(1 ± 6e_B/B ± 6e_L/L), and e ≤ D/8 for a circle,
+    q = V/A·(1 ± 8e/D) on the axis of the resultant. Outside it the base
+    lifts, and for an eccentricity in one direction only the pressure is the
+    triangular q_max = 2V/(3·L·(B/2 − e)) over a contact length of
+    3(B/2 − e).
     """
     B, L, V = float(B), float(L), float(V)
     if shape in ("square", "circle"):
@@ -105,6 +107,21 @@ def contact_pressure(shape: str, B: float, L: float, V: float, Mb: float = 0.0,
     if shape == "strip":
         eL = 0.0
     mean = V / area if area > 0 else 0.0
+
+    if shape == "circle":
+        # The kern of a circle is R/4 = D/8; the extreme pressure of a planar
+        # distribution is q_mean·(1 + 8e/D) on the resultant eccentricity.
+        e = math.hypot(eB, eL)
+        kern = B / 8.0
+        if e <= kern + 1e-12:
+            spread = 8.0 * e / B
+            return {"q_mean": mean, "q_max": mean * (1.0 + spread),
+                    "q_min": mean * (1.0 - spread), "in_kern": True,
+                    "contact": B, "e_B": eB, "e_L": eL, "kern": kern}
+        return {"q_mean": mean, "q_max": float("nan"), "q_min": 0.0,
+                "in_kern": False, "contact": float("nan"),
+                "e_B": eB, "e_L": eL, "kern": kern}
+
     inside = (eB <= B / 6.0 + 1e-12) and (eL <= L / 6.0 + 1e-12)
 
     if inside:
@@ -113,14 +130,14 @@ def contact_pressure(shape: str, B: float, L: float, V: float, Mb: float = 0.0,
                 "q_min": mean * (1.0 - spread), "in_kern": True,
                 "contact": B, "e_B": eB, "e_L": eL, "kern": B / 6.0}
 
-    if eL <= 1e-12 and shape != "circle" and eB < B / 2.0:
+    if eL <= 1e-12 and eB < B / 2.0:
         contact = 3.0 * (B / 2.0 - eB)
         return {"q_mean": mean, "q_max": 2.0 * V / (L * contact) if contact > 0 else float("inf"),
                 "q_min": 0.0, "in_kern": False, "contact": contact,
                 "e_B": eB, "e_L": eL, "kern": B / 6.0}
 
-    # Two-way eccentricity outside the kern, or a circle: the linear
-    # distribution is no longer valid and only the effective area is reported.
+    # Two-way eccentricity outside the kern: the linear distribution is no
+    # longer valid and only the effective area is reported.
     return {"q_mean": mean, "q_max": float("nan"), "q_min": 0.0, "in_kern": False,
             "contact": float("nan"), "e_B": eB, "e_L": eL, "kern": B / 6.0}
 

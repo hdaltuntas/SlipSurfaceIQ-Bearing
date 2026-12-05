@@ -143,6 +143,25 @@ def test_at_the_kern_the_minimum_pressure_is_exactly_zero():
     assert got["in_kern"]
 
 
+def test_a_circular_footing_uses_its_own_kern_of_one_eighth_the_diameter():
+    D, V = 2.0, 1000.0
+    at_kern = cap.contact_pressure("circle", D, D, V, V * D / 8.0, 0.0)
+    assert at_kern["kern"] == pytest.approx(D / 8.0)
+    assert at_kern["in_kern"]
+    assert at_kern["q_min"] == pytest.approx(0.0, abs=1e-9)
+
+    outside = cap.contact_pressure("circle", D, D, V, V * D / 8.0 * 1.05, 0.0)
+    assert not outside["in_kern"]
+
+
+def test_a_circular_footing_pressure_is_eight_e_over_d():
+    D, V, e = 2.0, 1000.0, 0.1
+    got = cap.contact_pressure("circle", D, D, V, V * e, 0.0)
+    mean = V / (math.pi * (D / 2.0) ** 2)
+    assert got["q_max"] == pytest.approx(mean * (1.0 + 8.0 * e / D))
+    assert got["q_min"] == pytest.approx(mean * (1.0 - 8.0 * e / D))
+
+
 def test_outside_the_kern_the_base_lifts_and_the_diagram_is_triangular():
     B, L, V, e = 3.0, 4.0, 900.0, 0.75         # e = B/4 > B/6
     got = cap.contact_pressure("rectangle", B, L, V, V * e, 0.0)

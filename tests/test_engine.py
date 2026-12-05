@@ -84,6 +84,15 @@ def test_a_submerged_soil_is_weighed_buoyant_below_the_base():
     assert wet["q_ult"] < dry["q_ult"]
 
 
+def test_the_water_table_is_split_inside_the_averaged_range():
+    a = BearingAnalysis(cfg(groundwater={"depth": 1.0},
+                            soil_profile=[layer(thickness=10.0, gamma=18.0,
+                                                gamma_sat=20.0)]))
+    got = a.profile.average(0.0, 3.0)["gamma"]
+    expected = (1.0 * 18.0 + 2.0 * (20.0 - 9.81)) / 3.0
+    assert got == pytest.approx(expected)
+
+
 # --------------------------------------------------------------------------- #
 #  The capacity itself
 # --------------------------------------------------------------------------- #
@@ -331,6 +340,18 @@ def test_the_soil_inertia_can_be_left_out_of_the_earthquake():
     structure_only = BearingAnalysis(cfg(seismic={"enabled": True, "kh": 0.15,
                                                   "soil_inertia": False})).run()
     assert both["q_ult"] < structure_only["q_ult"]
+
+
+def test_seismic_inertia_acts_as_the_same_static_horizontal_load():
+    """Without the Paolucci–Pecker term the only seismic effect is kh·V."""
+    quiet = BearingAnalysis(cfg()).run()
+    shaken = BearingAnalysis(cfg(seismic={"enabled": True, "kh": 0.15,
+                                          "soil_inertia": False})).run()
+    static = BearingAnalysis(cfg(loading={"Hb": 150.0 + 0.15 * 1700.0},
+                                 seismic={"enabled": False})).run()
+    assert shaken["applied"]["H"] == pytest.approx(static["applied"]["H"])
+    assert shaken["q_ult"] == pytest.approx(static["q_ult"])
+    assert shaken["q_ult"] < quiet["q_ult"]
 
 
 # --------------------------------------------------------------------------- #

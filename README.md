@@ -48,7 +48,7 @@ python main.py --lang tr run demo.bearing -o rapor.pdf
 ```bash
 python -m pip install -r requirements-dev.txt
 python -m pytest
-ruff check main.py bearing_app/ui bearing_app/cli.py tests/test_ui.py scripts
+ruff check main.py bearing_app tests scripts
 ```
 
 ---

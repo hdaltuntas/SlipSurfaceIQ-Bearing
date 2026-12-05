@@ -155,15 +155,20 @@ class Session:
         columns = [L["head_method"], L["head_analysis"], L["head_qult"], L["head_qnet"],
                    L["head_qall"], L["head_FS"]]
         rows = []
-        applied = res["applied"]["q_net"]
+        applied_net = res["applied"]["q_net"]
+        applied_total = res["applied"]["q_net_total"]
         for key, entry in list(res["methods"].items()) + list(res["others"].items()):
+            analysis_name = entry.get("analysis") or entry.get("governing") or ""
+            undrained = analysis_name == "undrained"
+            applied = applied_total if undrained else applied_net
+            surcharge = (res["surcharge"]["total"] if undrained
+                         else res["surcharge"]["effective"])
             net = entry.get("q_net_ult")
             allowable = entry.get("q_all")
             if allowable is None and net is not None and math.isfinite(net):
-                allowable = net / analysis.FS + res["surcharge"]["effective"]
+                allowable = net / analysis.FS + surcharge
             fs = (net / applied if net is not None and math.isfinite(net) and applied > 0
                   else float("nan"))
-            analysis_name = entry.get("analysis") or entry.get("governing") or ""
             rows.append({
                 "cells": [summary.method_label(L, key),
                           L.get(f"analysis_label_short_{analysis_name}", ""),

@@ -56,20 +56,18 @@ def paolucci_pecker(kh: float, phi: float) -> Dict[str, float]:
 
 
 def apply_to_loads(V: float, Hb: float, Hl: float, Mb: float, Ml: float,
-                   kh: float, kv: float = 0.0, height: float = 0.0) -> Dict[str, float]:
+                   kh: float, kv: float = 0.0) -> Dict[str, float]:
     """The actions with the structure's inertia added.
 
     The inertia kh·V acts in the direction of B, the direction a designer
-    checks first; `height` is the height above the base at which it acts, and
-    adds kh·V·h to the moment about that axis. The vertical load is scaled by
-    (1 − kv).
+    checks first. The vertical load is scaled by (1 − kv).
     """
     V = float(V)
     return {
         "V": V * (1.0 - float(kv)),
         "Hb": float(Hb) + float(kh) * V,
         "Hl": float(Hl),
-        "Mb": float(Mb) + float(kh) * V * float(height),
+        "Mb": float(Mb),
         "Ml": float(Ml),
         "psi": seismic_angle(kh, kv),
     }

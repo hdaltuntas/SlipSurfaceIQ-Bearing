@@ -275,7 +275,13 @@ class Study:
 
 
 def _column(rows: List[Dict[str, Any]], key: str) -> np.ndarray:
-    return np.array([float(row.get(key, float("nan")) or float("nan")) for row in rows])
+    values = []
+    for row in rows:
+        try:
+            values.append(float(row.get(key)))
+        except (TypeError, ValueError):
+            values.append(np.nan)
+    return np.array(values, dtype=float)
 
 
 def _ranks(x: np.ndarray) -> np.ndarray:

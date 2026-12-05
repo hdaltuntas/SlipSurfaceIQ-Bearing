@@ -562,7 +562,9 @@ def build_html(analysis, lang: str, figures: Dict[str, bytes], img_src=None,
 
     parts.append(f"<h3>{T['sec_width']}</h3>")
     width = res["required_width"]
-    parts.append(f"<p>{_esc(L['res_required_width'].format(B=width)) if math.isfinite(width) else _esc(L['res_no_width'].format(hi=60.0))}</p>")
+    width_text = (L["res_required_width"].format(B=width) if math.isfinite(width)
+                  else L["res_no_width"].format(hi=60.0))
+    parts.append(f"<p>{_esc(width_text)}</p>")
 
     # ---------------------------------------------------------- figures
     parts.append(f"<h2 style='page-break-before:always'>{T['sec_figs']}</h2>")

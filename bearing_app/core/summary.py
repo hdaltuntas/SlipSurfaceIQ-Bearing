@@ -127,7 +127,11 @@ def results_text(analysis, lang: str = "en") -> str:
     surcharge = res["surcharge"]
     lines.append(L["res_surcharge"].format(total=surcharge["total"], u=surcharge["pore"],
                                            eff=surcharge["effective"]))
-    params = res["params"]["drained"]
+    governing_entry = (res["methods"].get(res["governing"])
+                       or res["others"].get(res["governing"]) or {})
+    governing_analysis = (governing_entry.get("analysis")
+                          or governing_entry.get("governing") or "drained")
+    params = res["params"][governing_analysis]
     lines.append(L["res_zone"].format(depth=res["zone"]["depth"],
                                       layers=", ".join(params["layers"])))
     lines.append(L["res_params"].format(c=params["c"], phi=params["phi"],

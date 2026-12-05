@@ -26,9 +26,9 @@ import numpy as np
 from matplotlib.figure import Figure
 from matplotlib.patches import Polygon, Rectangle
 
-from .factors import bearing_factors
 from .capacity import wedge_geometry
 from .config import METHOD_COLORS, PLOT_PALETTE, SOIL_FILL
+from .factors import bearing_factors
 from .i18n import TRANSLATIONS
 from .plot_style import TITLE_FONT, label_box, style_axis, style_figure
 

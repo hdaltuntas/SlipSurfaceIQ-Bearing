@@ -30,8 +30,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from . import factors as F
 from . import capacity as cap
+from . import factors as F
 from . import insitu, layered, rock, seismic
 from .config import (
     ANALYSES,
@@ -153,6 +153,25 @@ class Profile:
             return layer["gamma_sat"] - (self.gw if effective else 0.0)
         return layer["gamma"]
 
+    def _mean_unit_weight(self, z1: float, z2: float,
+                          effective: bool = True) -> float:
+        """The thickness-weighted unit weight of the range z1…z2.
+
+        The water table can cross a layer, so the range is split there before
+        the average is taken; otherwise the whole layer would be dry or
+        buoyant depending on which side its midpoint happened to fall.
+        """
+        z1, z2 = float(z1), float(z2)
+        if z2 - z1 <= 1e-12:
+            return self.unit_weight(z1, effective)
+        cuts = [z1, z2]
+        if z1 < self.zw < z2:
+            cuts = [z1, self.zw, z2]
+        integral = 0.0
+        for lo, hi in zip(cuts, cuts[1:]):
+            integral += (hi - lo) * self.unit_weight(0.5 * (lo + hi), effective)
+        return integral / (z2 - z1)
+
     # ------------------------------------------------------------------ averages
     def segments(self, z1: float, z2: float) -> List[Tuple[dict, float, float]]:
         """The (layer, top, bottom) pieces the depth range z1…z2 is made of."""
@@ -189,8 +208,7 @@ class Profile:
             out["tan_phi"] += w * math.tan(math.radians(layer["phi"]))
             out["E"] += w * layer["E"]
             out["nu"] += w * layer["nu"]
-            mid = 0.5 * (lo + hi)
-            out["gamma"] += w * self.unit_weight(mid, effective)
+            out["gamma"] += w * self._mean_unit_weight(lo, hi, effective)
         out["phi"] = math.degrees(math.atan(out["tan_phi"]))
         out["thickness"] = total
         out["layers"] = [layer["name"] for layer, _, _ in pieces]
@@ -409,8 +427,9 @@ class BearingAnalysis:
         result = cap.ultimate(
             method, c=c, phi=phi, gamma=gamma, q=q,
             B=geom["B_eff"], L=geom["L_eff"], Df=self.Df, shape=self.shape,
-            V=self.V if V is None else V,
-            Hb=self.Hb if Hb is None else Hb, Hl=self.Hl if Hl is None else Hl,
+            V=actions["V"] if V is None else V,
+            Hb=actions["Hb"] if Hb is None else Hb,
+            Hl=actions["Hl"] if Hl is None else Hl,
             area=geom["A_eff"], eta=self.eta, beta=self.beta,
             G=shear_modulus, q_mid=q_mid,
             use_shape=self.use_shape,
@@ -472,8 +491,9 @@ class BearingAnalysis:
         pressure = cap.contact_pressure(self.shape, self.B, self.L, actions["V"],
                                         actions["Mb"], actions["Ml"])
         if not pressure["in_kern"]:
-            self.warnings.append(_message("warn_kern", e=pressure["e_B"],
-                                          limit=self.B / 6.0))
+            e = (math.hypot(pressure["e_B"], pressure["e_L"])
+                 if self.shape == "circle" else max(pressure["e_B"], pressure["e_L"]))
+            self.warnings.append(_message("warn_kern", e=e, limit=pressure["kern"]))
 
         zone_d, drained_params = self._zone_depth(geom["B_eff"], False)
         zone_u, undrained_params = self._zone_depth(geom["B_eff"], True)

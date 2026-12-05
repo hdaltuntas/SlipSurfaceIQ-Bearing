@@ -44,8 +44,8 @@ from .i18n import TRANSLATIONS
 
 #: Name and version written into project files
 FILE_FORMAT = "slipsurface-bearing"
-# Project files saved before the product was renamed still open.
-READ_FORMATS = (FILE_FORMAT, "slipsurface-bearing")
+#: Project-file format names the reader accepts.
+READ_FORMATS = (FILE_FORMAT,)
 FILE_VERSION = "0.1"
 
 

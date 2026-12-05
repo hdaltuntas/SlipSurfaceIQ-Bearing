@@ -45,9 +45,9 @@ ENTRIES = {
     # ------------------------------------------------------------------ warnings
     "warn_swapped": ("The length was shorter than the width; B and L were swapped so that B ≤ L.",
                      "Boy genişlikten kısaydı; B ≤ L olacak şekilde B ve L yer değiştirdi."),
-    "warn_kern": ("The resultant falls outside the middle third (e = {e:.3f} m > B/6 = "
+    "warn_kern": ("The resultant falls outside the kern (e = {e:.3f} m > "
                   "{limit:.3f} m): part of the base lifts off.",
-                  "Bileşke yük orta üçte birin dışına düşüyor (e = {e:.3f} m > B/6 = "
+                  "Bileşke yük çekirdeğin dışına düşüyor (e = {e:.3f} m > "
                   "{limit:.3f} m): tabanın bir kısmı zeminden ayrılıyor."),
     "warn_zone_below": ("The failure zone reaches below the soil profile ({depth:.2f} m); "
                         "the last layer is taken as continuing.",

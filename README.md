@@ -1,6 +1,6 @@
 # SlipSurfaceIQ Bearing
 
-Bağımsız, yerel **Python / PySide6** geoteknik mühendislik masaüstü uygulaması (**Temel Taşıma Gücü** · Nordic Dark · TR / EN).
+Bağımsız, yerel **Python / PySide6** geoteknik mühendislik masaüstü uygulaması (**Temel Taşıma Gücü** · LE tarzı arayüz · Açık / Koyu tema · TR / EN).
 
 Standalone native **Python / PySide6** geotechnical desktop application (**Bearing Capacity**).
 
@@ -12,15 +12,23 @@ Standalone native **Python / PySide6** geotechnical desktop application (**Beari
 - **Gömülü İnteraktif Grafikler**: PySide6 içine doğrudan gömülü Matplotlib (`FigureCanvasQTAgg`) ile yakınlaştırma, kaydırma, sıfırlama, canlı koordinat okuma ve PNG kaydı.
 - **Parametrik ve Güvenilirlik Çalışması**: OAT, LHS ve Monte Carlo örneklemesi, ilerleme çubuğu, tornado/histogram/saçılım grafikleri ve CSV/XLSX dışa aktarma.
 - **Raporlama ve Proje Dosyaları**: Tek tıkla **PDF**, **HTML** ve **DOCX** hesap raporu dışa aktarma; `.bearing` / `.json` proje kaydetme ve açma.
-- **Arayüz**: Sadece **Nordic Dark** tasarım dili ve canlı **Türkçe / English** dil geçişi.
+- **Arayüz**: **SlipSurfaceIQ LE** tarzı çalışma kabuğu — iş akışı adımları, adıma göre değişen bağlam araç çubukları, solda ikon rayı ve durum çubuğu; **açık / koyu tema** ve canlı **Türkçe / English** dil geçişi (Source Sans 3 fontu pakete dahil).
 
 ---
 
 ## Ekran Görüntüleri / Screenshots
 
-| Özet ve KPI Kartları | İnteraktif Grafikler |
+| Açık tema — Özet ve KPI Kartları | Açık tema — İnteraktif Grafikler |
 | --- | --- |
-| ![Summary](docs/screenshots/bearing-summary-dark.png) | ![Chart](docs/screenshots/bearing-chart-dark.png) |
+| ![Summary (light)](docs/screenshots/bearing-summary-light.png) | ![Chart (light)](docs/screenshots/bearing-chart-light.png) |
+
+| Koyu tema — Özet | Koyu tema — Grafikler |
+| --- | --- |
+| ![Summary (dark)](docs/screenshots/bearing-summary-dark.png) | ![Chart (dark)](docs/screenshots/bearing-chart-dark.png) |
+
+| Zemin profili adımı ve bağlam araç çubuğu |
+| --- |
+| ![Soil profile step](docs/screenshots/bearing-soil-light.png) |
 
 ---
 

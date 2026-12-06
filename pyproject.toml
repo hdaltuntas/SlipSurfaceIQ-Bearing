@@ -33,7 +33,7 @@ slipsurface-bearing = "bearing_app.cli:main"
 include = ["bearing_app*"]
 
 [tool.setuptools.package-data]
-"bearing_app.ui" = ["assets/*.svg"]
+"bearing_app.ui" = ["assets/*.svg", "assets/fonts/*.ttf", "assets/fonts/OFL.txt"]
 "bearing_app.core" = ["*.json"]
 
 [tool.pytest.ini_options]

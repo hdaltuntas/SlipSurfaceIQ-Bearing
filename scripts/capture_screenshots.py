@@ -1,4 +1,4 @@
-"""Capture verified Nordic Dark PySide6 screenshots of SlipSurfaceIQ Bearing."""
+"""Capture verified light/dark PySide6 screenshots of SlipSurfaceIQ Bearing."""
 from __future__ import annotations
 
 import os
@@ -14,7 +14,7 @@ if str(ROOT) not in sys.path:
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from bearing_app.ui.main_window import MainWindow  # noqa: E402
-from bearing_app.ui.theme import stylesheet  # noqa: E402
+from bearing_app.ui.theme import apply_theme  # noqa: E402
 
 
 def main() -> int:
@@ -22,28 +22,46 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     app = QApplication.instance() or QApplication([])
-    app.setStyleSheet(stylesheet())
+    apply_theme(False)
 
     win = MainWindow(lang="tr")
-    win.resize(1420, 860)
+    win.resize(1500, 920)
     win.show()
     app.processEvents()
-    win.grab().save(str(out_dir / "bearing-summary-dark.png"))
 
-    win.results_panel.tabs.setCurrentIndex(1)
-    figs = list(win._last_result.get("figures") or [])
-    chosen = "schematic" if "schematic" in figs else (figs[0] if figs else "")
-    if chosen:
-        win.results_panel.analysis_plot._select_view(chosen)
-    app.processEvents()
-    win.grab().save(str(out_dir / "bearing-chart-dark.png"))
-
-    chosen2 = "envelope" if "envelope" in figs else (figs[1] if len(figs) > 1 else chosen)
-    if chosen2 and win.input_panel.tabs.count() > 1:
-        win.input_panel.tabs.setCurrentIndex(1)
-        win.results_panel.analysis_plot._select_view(chosen2)
+    def shot(name: str) -> None:
         app.processEvents()
-        win.grab().save(str(out_dir / "bearing-chart2-dark.png"))
+        win.grab().save(str(out_dir / name))
+
+    figs = list(win._last_result.get("figures") or [])
+    first = "schematic" if "schematic" in figs else (figs[0] if figs else "")
+    second = "envelope" if "envelope" in figs else (figs[1] if len(figs) > 1 else first)
+
+    # light appearance (default)
+    win.set_theme(False)
+    win.show_results(0)
+    shot("bearing-summary-light.png")
+    if first:
+        win.show_results(1)
+        win.results_panel.analysis_plot._select_view(first)
+        shot("bearing-chart-light.png")
+    if "soil" in win.input_panel.tab_names:
+        win.show_results(0)
+        win.set_step(win.input_panel.tab_names.index("soil"))
+        shot("bearing-soil-light.png")
+
+    # dark appearance
+    win.set_theme(True)
+    win.set_step(0)
+    win.show_results(0)
+    shot("bearing-summary-dark.png")
+    if first:
+        win.show_results(1)
+        win.results_panel.analysis_plot._select_view(first)
+        shot("bearing-chart-dark.png")
+    if second:
+        win.results_panel.analysis_plot._select_view(second)
+        shot("bearing-chart2-dark.png")
 
     win.dirty = False
     win.close()

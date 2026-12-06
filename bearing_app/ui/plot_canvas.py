@@ -1,8 +1,8 @@
 """Interactive Matplotlib canvas widget for SlipSurfaceIQ desktop apps.
 
-Embeds `FigureCanvasQTAgg` directly inside PySide6 with a custom Nordic Dark
-toolbar wired to Matplotlib's NavigationToolbar2QT (Reset, Back, Forward, Pan,
-Zoom, Save PNG), wrapping pill selectors, and live cursor coordinates.
+Embeds `FigureCanvasQTAgg` directly inside PySide6 with a themed toolbar wired
+to Matplotlib's NavigationToolbar2QT (Reset, Back, Forward, Pan, Zoom, Save
+PNG), wrapping pill selectors, and live cursor coordinates.
 """
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .theme import colors
 from .widgets import say
 
 
@@ -218,20 +219,21 @@ class InteractivePlotWidget(QWidget):
         self.canvas.draw_idle()
 
     def clear_plot(self, message: str = "") -> None:
+        pal = colors()
         fig = Figure(figsize=(8.6, 5.8), dpi=105)
-        fig.patch.set_facecolor("#2B303B")
+        fig.patch.set_facecolor(pal["bg"])
         if message:
             ax = fig.add_subplot(111)
-            ax.set_facecolor("#303744")
+            ax.set_facecolor(pal["base"])
             ax.set_xticks([])
             ax.set_yticks([])
             for spine in ax.spines.values():
-                spine.set_color("#586676")
+                spine.set_color(pal["border"])
             ax.text(
                 0.5,
                 0.5,
                 message,
-                color="#C2CCD9",
+                color=pal["note"],
                 ha="center",
                 va="center",
                 fontsize=11,

@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME, __version__
-from .theme import COLORS, symbol_icon
+from .theme import colors, symbol_icon
 from .third_party import DEPENDENCIES, dependency_version, python_version
 
 
@@ -33,7 +33,7 @@ class AboutDialog(QDialog):
     def __init__(self, lang: str = "tr", parent: QWidget | None = None):
         super().__init__(parent)
         self.lang = lang
-        self.link_color = COLORS["accent"]
+        self.link_color = colors()["accent"]
         self.setObjectName("settleAboutDialog")
         self.setWindowTitle(_t(lang, f"{APP_NAME} Hakkında", f"About {APP_NAME}"))
         self.resize(760, 560)

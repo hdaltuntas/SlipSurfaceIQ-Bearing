@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .theme import colors
 from .widgets import DataTable, NumericField, parse_number, say
 
 HAS_STUDY = True
@@ -240,10 +241,11 @@ class StudyVariablesEditor(QWidget):
         mode_col = self._col_of("mode")
         cb_mode = self.table.cellWidget(r, mode_col) if mode_col >= 0 else None
         is_range = isinstance(cb_mode, QComboBox) and cb_mode.currentData() == "range"
-        dim_fg = QBrush(QColor("#6E7B8C"))
-        normal_fg = QBrush(QColor("#EDF1F7"))
-        dim_bg = QBrush(QColor("#272D38"))
-        active_bg = QBrush(QColor("#2F3B47"))
+        pal = colors()
+        dim_fg = QBrush(QColor(pal["disabled"]))
+        normal_fg = QBrush(QColor(pal["text"]))
+        dim_bg = QBrush(QColor(pal["mid"]))
+        active_bg = QBrush(QColor(pal["base"]))
 
         for key, active in (
             ("min", is_range),
@@ -389,6 +391,7 @@ class InputPanel(QWidget):
         layout.setSpacing(6)
 
         self.tabs = QTabWidget()
+        self.tab_names: list[str] = []
         layout.addWidget(self.tabs, 1)
 
     def build_from_meta(self, meta: dict, values: dict | None = None, lang: str = "tr") -> None:
@@ -404,6 +407,7 @@ class InputPanel(QWidget):
         self._syncing = True
         try:
             self.tabs.clear()
+            self.tab_names.clear()
             self._field_widgets.clear()
             self._field_rows.clear()
             self._group_boxes.clear()
@@ -439,6 +443,7 @@ class InputPanel(QWidget):
             self._syncing = False
 
     def _add_table_tab(self, name: str, tbl: DataTable) -> None:
+        self.tab_names.append(name)
         if HAS_GENERATE and name == "layers":
             page = QWidget()
             vbox = QVBoxLayout(page)
@@ -464,6 +469,7 @@ class InputPanel(QWidget):
         values: dict,
         study_vars_spec: dict | None = None,
     ) -> None:
+        self.tab_names.append(name)
         page = QWidget()
         vbox = QVBoxLayout(page)
         vbox.setContentsMargins(10, 10, 10, 10)

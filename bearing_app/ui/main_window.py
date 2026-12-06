@@ -1,4 +1,15 @@
-"""Main PySide6 window for standalone SlipSurfaceIQ Bearing."""
+"""Main PySide6 window for standalone SlipSurfaceIQ Bearing.
+
+SlipSurfaceIQ LE-style shell:
+
+menu bar
+workflow bar   Project › Foundation › Criteria › Study › Soil profile (the
+               steps of the input schema), Compute at the right
+toolbars       one contextual toolbar per workflow step, in a scrollable strip
+left rail      FILE / ANALYSIS / RESULTS / VIEW / HELP action groups
+centre         the schema-driven input workbench and the results workspace
+status bar     hints, plus LIGHT/DARK and TR/EN toggles
+"""
 from __future__ import annotations
 
 import json
@@ -6,14 +17,20 @@ import os
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
+    QHBoxLayout,
+    QLabel,
     QMainWindow,
     QMessageBox,
+    QSizePolicy,
     QSplitter,
+    QStackedWidget,
+    QToolBar,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -22,10 +39,13 @@ from .. import APP_NAME, __version__
 from ..core import render
 from ..core.web.session import Session
 from .about import AboutDialog
+from .icons import icon as vector_icon
 from .input_panel import InputPanel
 from .results_panel import ResultsPanel
-from .theme import app_icon, stylesheet
-from .widgets import HeaderBar, say
+from .theme import app_icon, apply_theme
+from .toolrail import ActionRail, ToolStrip
+from .widgets import say
+from .workflow import WorkflowBar
 
 PROJECT_EXT = "bearing"
 HAS_STUDY = True
@@ -37,19 +57,25 @@ MOD_KEY = "bearing"
 
 
 class MainWindow(QMainWindow):
-    """Dedicated single-window PySide6 desktop workbench for SlipSurfaceIQ Bearing."""
+    """Single-window LE-style workbench for SlipSurfaceIQ Bearing."""
 
     def __init__(self, lang: str = "tr", project_path: Optional[str] = None, parent=None):
         super().__init__(parent)
         self.lang = lang if lang in ("tr", "en") else "tr"
-        self.session = Session(lang=self.lang, theme="dark")
+        self.dark = apply_theme()
+        self.theme_name = "dark" if self.dark else "light"
+        self.session = Session(lang=self.lang, theme=self.theme_name)
         self.project_path: Optional[Path] = None
         self.dirty = False
         self._last_result: Optional[dict] = None
+        self._themed_actions: list[tuple[QAction, str]] = []
+        self._rail_groups: list[tuple[QWidget, str, str]] = []
+        self.workflow: Optional[WorkflowBar] = None
 
         self.setWindowIcon(app_icon())
-        self.resize(1420, 880)
-        self.setMinimumSize(1040, 680)
+        self.setIconSize(QSize(22, 22))
+        self.resize(1500, 920)
+        self.setMinimumSize(1180, 720)
 
         self._poll_timer = QTimer(self)
         self._poll_timer.setInterval(120)
@@ -61,6 +87,7 @@ class MainWindow(QMainWindow):
         meta = self.session.meta()
         self.input_panel.build_from_meta(meta, meta.get("defaults"), lang=self.lang)
         self.results_panel.update_meta(meta, self.lang)
+        self._rebuild_steps()
         self._refresh_study_choices()
         self.retranslate_chrome(self.lang)
 
@@ -70,20 +97,25 @@ class MainWindow(QMainWindow):
             self.run_analysis(show_errors=False)
             self._set_dirty(False)
 
-    # ------------------------------------------------------------------ Menus & Body
+    # ------------------------------------------------------------------ actions
+    def _iconify(self, action: QAction, name: str) -> QAction:
+        action.setIcon(vector_icon(name, self.dark))
+        self._themed_actions.append((action, name))
+        return action
+
     def _build_menus(self) -> None:
         bar = self.menuBar()
 
         self.menu_file = bar.addMenu("")
-        self.act_new = QAction(self)
+        self.act_new = self._iconify(QAction(self), "new")
         self.act_new.setShortcut(QKeySequence.StandardKey.New)
         self.act_new.triggered.connect(self.new_project)
 
-        self.act_open = QAction(self)
+        self.act_open = self._iconify(QAction(self), "open")
         self.act_open.setShortcut(QKeySequence.StandardKey.Open)
         self.act_open.triggered.connect(self.open_project_dialog)
 
-        self.act_save = QAction(self)
+        self.act_save = self._iconify(QAction(self), "save")
         self.act_save.setShortcut(QKeySequence.StandardKey.Save)
         self.act_save.triggered.connect(self.save_project)
 
@@ -92,7 +124,7 @@ class MainWindow(QMainWindow):
         self.act_save_as.triggered.connect(self.save_project_as)
 
         self.menu_export = self.menu_file.addMenu("")
-        self.act_export_pdf = QAction("PDF (.pdf)", self)
+        self.act_export_pdf = self._iconify(QAction("PDF (.pdf)", self), "report")
         self.act_export_pdf.triggered.connect(lambda: self.export_report("pdf"))
         self.act_export_html = QAction("HTML (.html)", self)
         self.act_export_html.triggered.connect(lambda: self.export_report("html"))
@@ -121,56 +153,119 @@ class MainWindow(QMainWindow):
         self.menu_file.addAction(self.act_quit)
 
         self.menu_analysis = bar.addMenu("")
-        self.act_run = QAction(self)
+        self.act_run = self._iconify(QAction(self), "compute")
         self.act_run.setShortcuts([QKeySequence("F5"), QKeySequence("Ctrl+Return")])
         self.act_run.triggered.connect(self.run_analysis)
         self.menu_analysis.addAction(self.act_run)
 
         if HAS_STUDY or HAS_HEIGHTS:
             self.menu_analysis.addSeparator()
-            self.act_study_run = QAction(self)
+            self.act_study_run = self._iconify(QAction(self), "study")
             self.act_study_run.triggered.connect(self.start_study)
-            self.act_study_cancel = QAction(self)
+            self.act_study_cancel = self._iconify(QAction(self), "cancel")
             self.act_study_cancel.setEnabled(False)
             self.act_study_cancel.triggered.connect(self.cancel_study)
             self.menu_analysis.addAction(self.act_study_run)
             self.menu_analysis.addAction(self.act_study_cancel)
 
+        self.act_export_csv = self._iconify(QAction(self), "export")
+        self.act_export_csv.triggered.connect(lambda: self.export_study("csv"))
+        self.act_export_xlsx = self._iconify(QAction(self), "export")
+        self.act_export_xlsx.triggered.connect(lambda: self.export_study("xlsx"))
+
+        # Contextual soil-table tools
+        self.act_tbl_add = self._iconify(QAction(self), "add")
+        self.act_tbl_add.triggered.connect(lambda: self._table_call("add_row"))
+        self.act_tbl_dup = self._iconify(QAction(self), "copy")
+        self.act_tbl_dup.triggered.connect(lambda: self._table_call("duplicate_selected"))
+        self.act_tbl_up = self._iconify(QAction(self), "up")
+        self.act_tbl_up.triggered.connect(lambda: self._table_call("move_selected", -1))
+        self.act_tbl_down = self._iconify(QAction(self), "down")
+        self.act_tbl_down.triggered.connect(lambda: self._table_call("move_selected", 1))
+        self.act_tbl_del = self._iconify(QAction(self), "delete")
+        self.act_tbl_del.triggered.connect(lambda: self._table_call("remove_selected"))
+
         self.menu_view = bar.addMenu("")
+        self.act_view_summary = self._iconify(QAction(self), "summary")
+        self.act_view_summary.triggered.connect(lambda: self.show_results(0))
+        self.act_view_charts = self._iconify(QAction(self), "interpret")
+        self.act_view_charts.triggered.connect(lambda: self.show_results(1))
+        self.act_view_study = self._iconify(QAction(self), "study")
+        self.act_view_study.triggered.connect(lambda: self.show_results(2))
+        self.act_view_report = self._iconify(QAction(self), "report")
+        self.act_view_report.triggered.connect(lambda: self.show_results(3))
+
         self.act_lang_tr = QAction("Türkçe", self)
         self.act_lang_tr.setCheckable(True)
         self.act_lang_tr.triggered.connect(lambda: self.set_language("tr"))
         self.act_lang_en = QAction("English", self)
         self.act_lang_en.setCheckable(True)
         self.act_lang_en.triggered.connect(lambda: self.set_language("en"))
+        self.act_lang_toggle = self._iconify(QAction(self), "language")
+        self.act_lang_toggle.triggered.connect(self.toggle_language)
+        self.act_theme = self._iconify(QAction(self), "theme")
+        self.act_theme.setCheckable(True)
+        self.act_theme.setChecked(self.dark)
+        self.act_theme.triggered.connect(lambda: self.set_theme(not self.dark))
+
+        self.menu_view.addAction(self.act_view_summary)
+        self.menu_view.addAction(self.act_view_charts)
+        if HAS_STUDY or HAS_HEIGHTS:
+            self.menu_view.addAction(self.act_view_study)
+        self.menu_view.addAction(self.act_view_report)
+        self.menu_view.addSeparator()
+        self.menu_view.addAction(self.act_theme)
+        self.menu_view.addAction(self.act_lang_toggle)
         self.menu_view.addAction(self.act_lang_tr)
         self.menu_view.addAction(self.act_lang_en)
 
         self.menu_help = bar.addMenu("")
-        self.act_about = QAction(self)
+        self.act_about = self._iconify(QAction(self), "info")
+        self.act_about.setShortcut(QKeySequence("F1"))
         self.act_about.triggered.connect(self.show_about)
         self.menu_help.addAction(self.act_about)
 
+    # ------------------------------------------------------------------ shell
     def _build_body(self) -> None:
         central = QWidget()
         root = QVBoxLayout(central)
-        root.setContentsMargins(10, 8, 10, 8)
-        root.setSpacing(8)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
 
-        self.header_bar = HeaderBar(self.lang, self)
-        self.header_bar.newRequested.connect(self.new_project)
-        self.header_bar.openRequested.connect(self.open_project_dialog)
-        self.header_bar.saveRequested.connect(self.save_project)
-        self.header_bar.exportPdfRequested.connect(lambda: self.export_report("pdf"))
-        self.header_bar.exportDxfRequested.connect(self.export_dxf)
-        self.header_bar.languageToggled.connect(self.toggle_language)
-        self.header_bar.calculateRequested.connect(self.run_analysis)
-        root.addWidget(self.header_bar)
+        # workflow bar: steps on the left, Compute / Summary on the right
+        self.workflow_toolbar = QToolBar(self)
+        self.workflow_toolbar.setObjectName("workflow_bar")
+        self.workflow_toolbar.setMovable(False)
+        self.workflow_toolbar.setIconSize(QSize(22, 22))
+        root.addWidget(self.workflow_toolbar)
+
+        # one contextual toolbar per step, scrollable like the LE modeler
+        self.context_stack = QStackedWidget()
+        self.context_stack.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        root.addWidget(self.context_stack)
+
+        workspace = QWidget()
+        workspace.setObjectName("bearing_workspace")
+        row = QVBoxLayout(workspace)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(0)
+
+        body = QWidget()
+        body_layout = QHBoxLayout(body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.setSpacing(0)
+
+        horizontal = QHBoxLayout()
+        horizontal.setContentsMargins(0, 0, 0, 0)
+        horizontal.setSpacing(0)
+        self.rail = ActionRail(self)
+        self._build_rail()
+        horizontal.addWidget(self.rail)
 
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
         self.input_panel = InputPanel(self.lang, self)
         self.results_panel = ResultsPanel(self.lang, self)
-        self.input_panel.setMinimumWidth(420)
+        self.input_panel.setMinimumWidth(400)
         self.results_panel.setMinimumWidth(520)
 
         self.input_panel.inputsChanged.connect(self._on_inputs_changed)
@@ -191,13 +286,159 @@ class MainWindow(QMainWindow):
 
         self.splitter.addWidget(self.input_panel)
         self.splitter.addWidget(self.results_panel)
-        self.splitter.setSizes([540, 860])
+        self.splitter.setSizes([520, 960])
         self.splitter.setStretchFactor(0, 4)
         self.splitter.setStretchFactor(1, 6)
-        root.addWidget(self.splitter, 1)
+        horizontal.addWidget(self.splitter, 1)
+        body_layout.addLayout(horizontal, 1)
+        row.addWidget(body, 1)
+        root.addWidget(workspace, 1)
+
+        # the workflow steps replace the input tab bar, as in the LE modeler
+        self.input_panel.tabs.tabBar().setVisible(False)
 
         self.setCentralWidget(central)
-        self.statusBar().showMessage(say(self.lang, "Ready.", "Hazır."))
+        self._build_statusbar()
+
+    def _build_rail(self) -> None:
+        groups = [
+            ("FILE", "FILE", "DOSYA", [self.act_new, self.act_open, self.act_save]),
+            ("ANALYSIS", "ANALYSIS", "ANALİZ",
+             [self.act_run] + ([self.act_study_run, self.act_study_cancel]
+                               if (HAS_STUDY or HAS_HEIGHTS) else [])),
+            ("RESULTS", "RESULTS", "SONUÇLAR",
+             [self.act_view_summary, self.act_view_charts]
+             + ([self.act_view_study] if (HAS_STUDY or HAS_HEIGHTS) else [])
+             + [self.act_view_report]),
+            ("VIEW", "VIEW", "GÖRÜNÜM", [self.act_theme, self.act_lang_toggle]),
+            ("HELP", "HELP", "YARDIM", [self.act_about]),
+        ]
+        for key, en, tr, actions in groups:
+            group = self.rail.add_group(en, actions)
+            self._rail_groups.append((group, en, tr))
+
+    def _build_statusbar(self) -> None:
+        self.statusBar().showMessage(say(self.lang, "F1 for Help", "Yardım için F1"))
+        self.status_theme = QToolButton(self)
+        self.status_theme.setProperty("statusToggle", True)
+        self.status_theme.setCheckable(True)
+        self.status_theme.setChecked(self.dark)
+        self.status_theme.toggled.connect(self.set_theme)
+        self.statusBar().addPermanentWidget(self.status_theme)
+
+        self.status_lang = QToolButton(self)
+        self.status_lang.setProperty("statusToggle", True)
+        self.status_lang.clicked.connect(self.toggle_language)
+        self.statusBar().addPermanentWidget(self.status_lang)
+
+    # ------------------------------------------------------------------ workflow
+    def _rebuild_steps(self) -> None:
+        """(Re)build the workflow pills and contextual toolbars from the schema."""
+        tabs = self.input_panel.tabs
+        labels = [tabs.tabText(i) for i in range(tabs.count())]
+        if self.workflow is None and labels:
+            self.workflow = WorkflowBar(labels, self)
+            self.workflow.step_changed.connect(self.set_step)
+            self.workflow_toolbar.addWidget(self.workflow)
+            spacer = QWidget(self)
+            spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+            self.workflow_toolbar.addWidget(spacer)
+            self.workflow_toolbar.addAction(self.act_run)
+            self.workflow_toolbar.addAction(self.act_view_summary)
+            for action, primary in ((self.act_run, True), (self.act_view_summary, False)):
+                button = self.workflow_toolbar.widgetForAction(action)
+                if isinstance(button, QToolButton):
+                    button.setProperty("primaryAction", primary)
+                    button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        elif self.workflow is not None:
+            for i, label in enumerate(labels):
+                if i < len(self.workflow.buttons):
+                    self.workflow.buttons[i].setText(f"{i + 1}  {label}")
+                    self.workflow.buttons[i].setAccessibleName(label)
+
+        while self.context_stack.count():
+            widget = self.context_stack.widget(0)
+            self.context_stack.removeWidget(widget)
+            widget.deleteLater()
+        for i, name in enumerate(self.input_panel.tab_names):
+            toolbar = QToolBar(tabs.tabText(i), self)
+            toolbar.setObjectName(f"context_{name}")
+            toolbar.setMovable(False)
+            toolbar.setIconSize(QSize(20, 20))
+            toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            self._populate_context(toolbar, name)
+            self.context_stack.addWidget(ToolStrip(toolbar, self))
+        self.set_step(max(tabs.currentIndex(), 0), emit=False)
+
+    def _populate_context(self, toolbar: QToolBar, name: str) -> None:
+        if name == "soil" or name in self.input_panel._tables:
+            for action in (self.act_tbl_add, self.act_tbl_dup, self.act_tbl_up,
+                           self.act_tbl_down, self.act_tbl_del):
+                toolbar.addAction(action)
+            return
+        if name == "study" and (HAS_STUDY or HAS_HEIGHTS):
+            toolbar.addAction(self.act_study_run)
+            toolbar.addAction(self.act_study_cancel)
+            toolbar.addSeparator()
+            toolbar.addAction(self.act_export_csv)
+            toolbar.addAction(self.act_export_xlsx)
+            return
+        if name == "project":
+            for action in (self.act_new, self.act_open, self.act_save, self.act_save_as):
+                toolbar.addAction(action)
+            return
+        toolbar.addAction(self.act_run)
+        toolbar.addSeparator()
+        toolbar.addAction(self.act_export_pdf)
+
+    def set_step(self, index: int, emit: bool = True) -> None:
+        tabs = self.input_panel.tabs
+        if not 0 <= index < tabs.count():
+            return
+        tabs.setCurrentIndex(index)
+        self.context_stack.setCurrentIndex(index)
+        if self.workflow is not None and self.workflow.current != index:
+            self.workflow.set_current(index, emit=emit)
+
+    def show_results(self, index: int) -> None:
+        """The RESULTS rail: summary, charts, study and report tabs."""
+        if index < self.results_panel.tabs.count():
+            self.results_panel.tabs.setCurrentIndex(index)
+
+    def _current_table(self):
+        current = self.input_panel.tabs.currentWidget()
+        for table in self.input_panel._tables.values():
+            if current is table or (current is not None and current.isAncestorOf(table)):
+                return table
+        return next(iter(self.input_panel._tables.values()), None)
+
+    def _table_call(self, method: str, *args) -> None:
+        table = self._current_table()
+        if table is not None:
+            getattr(table, method)(*args)
+
+    # ------------------------------------------------------------------ appearance
+    def set_theme(self, dark: bool) -> None:
+        self.dark = apply_theme(bool(dark))
+        self.theme_name = "dark" if self.dark else "light"
+        self.session.set_theme(self.theme_name)
+        for action, name in self._themed_actions:
+            action.setIcon(vector_icon(name, self.dark))
+        self.act_theme.setChecked(self.dark)
+        self.status_theme.setChecked(self.dark)
+        self.status_theme.setText("DARK" if self.dark else "LIGHT")
+        self._redraw_figures()
+
+    def _redraw_figures(self) -> None:
+        key = self.results_panel.analysis_plot.current_view()
+        if key and self.session.analysis is not None:
+            self._draw_analysis_figure(key)
+        else:
+            self.results_panel.analysis_plot.clear_plot()
+        if self.session.study is not None and self.session.study.rows:
+            self.results_panel._emit_study_figure()
+        else:
+            self.results_panel.study_plot.clear_plot()
 
     # ------------------------------------------------------------------ Language & Chrome
     def toggle_language(self) -> None:
@@ -213,6 +454,7 @@ class MainWindow(QMainWindow):
         meta = self.session.meta()
         self.input_panel.build_from_meta(meta, values, lang=lang)
         self.results_panel.update_meta(meta, lang)
+        self._rebuild_steps()
         self._refresh_study_choices()
         self.retranslate_chrome(lang)
         self.run_analysis(show_errors=False)
@@ -232,19 +474,41 @@ class MainWindow(QMainWindow):
         self.act_quit.setText(say(lang, "&Exit", "&Çıkış"))
 
         self.menu_analysis.setTitle(say(lang, "&Analysis", "&Analiz"))
-        self.act_run.setText(say(lang, "Run Analysis", "Analizi Çalıştır"))
+        self.act_run.setText(say(lang, "Compute", "Hesapla"))
+        self.act_run.setToolTip(say(lang, "Run Analysis (F5)", "Analizi Çalıştır (F5)"))
         if HAS_STUDY or HAS_HEIGHTS:
             self.act_study_run.setText(say(lang, "Run Study", "Çalışmayı Başlat"))
             self.act_study_cancel.setText(say(lang, "Cancel Study", "Çalışmayı İptal Et"))
+        self.act_export_csv.setText(say(lang, "Export CSV", "CSV Dışa Aktar"))
+        self.act_export_xlsx.setText(say(lang, "Export XLSX", "XLSX Dışa Aktar"))
+
+        self.act_tbl_add.setText(say(lang, "Add Layer", "Tabaka Ekle"))
+        self.act_tbl_dup.setText(say(lang, "Duplicate Layer", "Tabakayı Çoğalt"))
+        self.act_tbl_up.setText(say(lang, "Move Layer Up", "Tabakayı Yukarı Taşı"))
+        self.act_tbl_down.setText(say(lang, "Move Layer Down", "Tabakayı Aşağı Taşı"))
+        self.act_tbl_del.setText(say(lang, "Delete Layer", "Tabakayı Sil"))
 
         self.menu_view.setTitle(say(lang, "&View", "&Görünüm"))
+        self.act_view_summary.setText(say(lang, "Summary", "Özet"))
+        self.act_view_charts.setText(say(lang, "Charts", "Grafikler"))
+        self.act_view_study.setText(say(lang, "Study Results", "Parametrik Çalışma"))
+        self.act_view_report.setText(say(lang, "Calculation Report", "Hesap Raporu"))
+        self.act_theme.setText(say(lang, "Dark Theme", "Koyu Tema"))
+        self.act_lang_toggle.setText(say(lang, "Switch Language", "Dili Değiştir"))
         self.act_lang_tr.setChecked(lang == "tr")
         self.act_lang_en.setChecked(lang == "en")
 
         self.menu_help.setTitle(say(lang, "&Help", "&Yardım"))
         self.act_about.setText(say(lang, f"About {APP_NAME}", f"{APP_NAME} Hakkında"))
 
-        self.header_bar.retranslate(lang)
+        for group, en, tr in self._rail_groups:
+            heading = group.findChild(QLabel)
+            if heading is not None:
+                heading.setText(tr if lang == "tr" else en)
+        self.status_theme.setText("DARK" if self.dark else "LIGHT")
+        self.status_theme.setToolTip(say(lang, "Toggle dark theme", "Koyu temayı aç/kapat"))
+        self.status_lang.setText("TR" if lang == "tr" else "EN")
+        self.status_lang.setToolTip(say(lang, "Switch to English", "Türkçe'ye geç"))
         self._update_window_title()
 
     def _update_window_title(self) -> None:
@@ -297,25 +561,9 @@ class MainWindow(QMainWindow):
         if not key:
             return
         try:
-            if MOD_KEY == "spwa":
-                if self.session.engine is None:
-                    return
-                fig = render.analysis_figure(
-                    self.session.wall,
-                    self.session.engine,
-                    self.session.bs,
-                    key,
-                    self.lang,
-                    "dark",
-                )
-            elif MOD_KEY in ("msew", "wall"):
-                if self.session.wall is None:
-                    return
-                fig = render.analysis_figure(self.session.wall, key, self.lang, "dark")
-            else:
-                if self.session.analysis is None:
-                    return
-                fig = render.analysis_figure(self.session.analysis, key, self.lang, "dark")
+            if self.session.analysis is None:
+                return
+            fig = render.analysis_figure(self.session.analysis, key, self.lang, self.theme_name)
             self.results_panel.analysis_plot.set_figure(fig)
         except Exception as exc:
             self.results_panel.analysis_plot.clear_plot(str(exc))
@@ -328,11 +576,11 @@ class MainWindow(QMainWindow):
                     view,
                     output or "FS",
                     self.lang,
-                    "dark",
+                    self.theme_name,
                 )
                 self.results_panel.study_plot.set_figure(fig)
             elif HAS_HEIGHTS and self.session.heights is not None and self.session.heights.rows:
-                fig = render.height_figure(self.session.heights, view, self.lang, "dark")
+                fig = render.height_figure(self.session.heights, view, self.lang, self.theme_name)
                 self.results_panel.study_plot.set_figure(fig)
         except Exception as exc:
             self.results_panel.study_plot.clear_plot(str(exc))
@@ -627,7 +875,8 @@ def launch_gui(lang: str = "tr", project_path: Optional[str] = None) -> int:
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(__version__)
     app.setWindowIcon(app_icon())
-    app.setStyleSheet(stylesheet())
+    app.setStyle("Fusion")
+    apply_theme()
     window = MainWindow(lang=lang, project_path=project_path)
-    window.show()
+    window.showMaximized()
     return app.exec()

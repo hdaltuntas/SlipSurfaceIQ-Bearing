@@ -25,3 +25,13 @@ source code.
 
 Actual installed dependency versions are displayed in the application's
 **Help / Yardım → About / Hakkında → Libraries / Kütüphaneler** tab.
+
+## Bundled assets / Paketlenen varlıklar
+
+| Asset | License | Purpose | Upstream license / notices |
+| --- | --- | --- | --- |
+| Source Sans 3 (Regular, SemiBold, Bold, Italic) | SIL Open Font License 1.1 | Interface font, bundled with the app so text also renders on headless Qt | `bearing_app/ui/assets/fonts/OFL.txt` · https://github.com/adobe-fonts/source-sans |
+
+The toolbar and rail icons are painted programmatically in
+`bearing_app/ui/icons.py`, adapted from the SlipSurfaceIQ LE icon set
+(AGPL-3.0-only, same project family); no third-party icon font is required.

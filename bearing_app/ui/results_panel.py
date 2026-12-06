@@ -23,17 +23,18 @@ from PySide6.QtWidgets import (
 )
 
 from .plot_canvas import InteractivePlotWidget
+from .theme import colors
 from .widgets import MetricCard, WarningBanner, say
 
 HAS_STUDY = True
 HAS_HEIGHTS = False
 HAS_DXF = False
 
-STATE_COLORS = {
-    "ok": QColor("#A3BE8C"),
-    "bad": QColor("#E6949D"),
-    "warn": QColor("#EBCB8B"),
-}
+def state_color(state: str) -> QColor | None:
+    """Foreground colour of an OK / NOT OK / warning cell in the active theme."""
+    pal = colors()
+    mapping = {"ok": pal["ok"], "bad": pal["error"], "warn": pal["warning"]}
+    return QColor(mapping[state]) if state in mapping else None
 
 TABLE_TITLES = {
     "table": ("Detailed Results", "Detaylı Sonuçlar"),
@@ -74,8 +75,9 @@ def _build_readonly_table(
                 break
             item = QTableWidgetItem("" if val is None else str(val))
             state = states[c] if c < len(states) else ""
-            if state in STATE_COLORS:
-                item.setForeground(STATE_COLORS[state])
+            color = state_color(state)
+            if color is not None:
+                item.setForeground(color)
             if c > 0 and isinstance(val, str) and any(ch.isdigit() for ch in val):
                 item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             table.setItem(r, c, item)

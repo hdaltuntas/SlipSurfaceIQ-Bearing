@@ -11,12 +11,13 @@ from PySide6.QtWidgets import QApplication
 from bearing_app.cli import main as cli_main
 from bearing_app.ui.about import AboutDialog
 from bearing_app.ui.main_window import MainWindow
-from bearing_app.ui.theme import stylesheet
+from bearing_app.ui.theme import apply_theme, stylesheet
 
 
 @pytest.fixture(scope="session")
 def qapp():
     app = QApplication.instance() or QApplication([])
+    apply_theme(False)
     app.setStyleSheet(stylesheet())
     return app
 
@@ -29,6 +30,7 @@ def window(qapp):
     yield win
     win.dirty = False
     win.close()
+    apply_theme(False)
     qapp.processEvents()
 
 
@@ -92,3 +94,78 @@ def test_about_dialog(qapp):
         assert dlg.library_table.rowCount() >= 5
         assert "AGPL-3.0-only" in dlg.overview.toPlainText()
         dlg.close()
+
+
+# --------------------------------------------------------------------------- #
+#  The LE-style shell: workflow steps, contextual tools, rail, appearance
+# --------------------------------------------------------------------------- #
+
+def test_workflow_steps_match_the_input_schema(window):
+    tabs = window.input_panel.tabs
+    assert [b.text().split("  ", 1)[-1] for b in window.workflow.buttons] == [
+        tabs.tabText(i) for i in range(tabs.count())
+    ]
+    assert window.context_stack.count() == tabs.count()
+    assert not tabs.tabBar().isVisible()
+
+
+def test_workflow_step_switches_form_and_context(window, qapp):
+    for index in range(window.input_panel.tabs.count()):
+        window.workflow.buttons[index].click()
+        qapp.processEvents()
+        assert window.input_panel.tabs.currentIndex() == index
+        assert window.context_stack.currentIndex() == index
+
+
+def test_rail_groups_and_result_shortcuts(window):
+    assert len(window._rail_groups) == 5
+    assert window.act_run in window.rail.buttons
+    window.act_view_charts.trigger()
+    assert window.results_panel.tabs.currentIndex() == 1
+    window.act_view_summary.trigger()
+    assert window.results_panel.tabs.currentIndex() == 0
+
+
+def test_soil_step_has_layer_tools(window, qapp):
+    index = window.input_panel.tab_names.index("soil")
+    window.set_step(index)
+    strip = window.context_stack.currentWidget()
+    actions = strip.toolbar.actions()
+    for action in (window.act_tbl_add, window.act_tbl_dup, window.act_tbl_up,
+                   window.act_tbl_down, window.act_tbl_del):
+        assert action in actions
+    table = window._current_table()
+    before = table.table.rowCount()
+    window.act_tbl_add.trigger()
+    qapp.processEvents()
+    assert table.table.rowCount() == before + 1
+    window.act_tbl_del.trigger()
+    qapp.processEvents()
+    assert table.table.rowCount() == before
+
+
+def test_theme_toggle_changes_palette_and_figures(window, qapp):
+    light_qss = qapp.styleSheet()
+    window.set_theme(True)
+    qapp.processEvents()
+    assert window.dark and window.theme_name == "dark"
+    assert window.session.theme == "dark"
+    assert qapp.styleSheet() != light_qss
+    assert window.status_theme.text() == "DARK"
+    window.set_theme(False)
+    qapp.processEvents()
+    assert not window.dark and window.theme_name == "light"
+    assert qapp.styleSheet() == light_qss
+    assert window.status_theme.text() == "LIGHT"
+
+
+def test_language_switch_retranslates_the_shell(window, qapp):
+    window.toggle_language()
+    qapp.processEvents()
+    assert window.status_lang.text() == "EN"
+    assert window.act_run.text() == "Compute"
+    assert window.workflow.buttons[0].text().endswith("Project")
+    window.toggle_language()
+    qapp.processEvents()
+    assert window.status_lang.text() == "TR"
+    assert window.act_run.text() == "Hesapla"

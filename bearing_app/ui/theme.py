@@ -1,39 +1,78 @@
-"""Nordic Dark design system and SVG asset loaders for SlipSurfaceIQ Bearing.
+"""SlipSurfaceIQ LE-style design system for SlipSurfaceIQ Bearing.
 
-Strictly Nordic Dark — consistent with the SlipSurfaceIQ visual identity.
-Printed/exported engineering reports use their own light paper renderer.
+Light by default, dark on demand, with the same palette roles, workflow pills,
+action rail and status toggles as SlipSurfaceIQ LE. The SVG brand assets stay
+unchanged; printed/exported engineering reports keep their own light renderer.
 """
 from __future__ import annotations
 
+from functools import cache
 from pathlib import Path
+from string import Template
 
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import QSettings
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QIcon, QPalette
+from PySide6.QtWidgets import QApplication
 
-THEME_NAME = "Nordic Dark"
+THEME_NAME = "SlipSurface"
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 
-COLORS = {
-    "canvas": "#2B303B",
-    "sidebar": "#303744",
-    "surface": "#363E4D",
-    "raised": "#414B5D",
-    "input": "#262D39",
-    "text": "#EDF1F7",
-    "secondary": "#C2CCD9",
-    "muted": "#9AA8B8",
-    "border": "#586676",
-    "accent": "#8FC9C3",
-    "accent_hover": "#A9DEDA",
-    "accent_text": "#17292E",
-    "selected": "#385960",
-    "ok": "#A3BE8C",
-    "warning": "#EBCB8B",
-    "error": "#E6949D",
+#: One palette per appearance; the keys are shared by the QSS and the widgets
+#: that paint themselves (plot placeholder, table row states, about links).
+LIGHT = {
+    "bg": "#f4f6fa", "base": "#ffffff", "card": "#ffffff", "input": "#ffffff",
+    "text": "#253650", "border": "#d8e0ec", "mid": "#e9eef5", "hover": "#edf4ff",
+    "checked": "#e1edff", "sel_bg": "#e1edff", "sel_text": "#2358a3",
+    "disabled": "#74839a", "note": "#555f6d", "header": "#f0f3f8",
+    "highlight": "#3978d4", "accent": "#2f6fd6",
+    "ok": "#2e7d32", "warning": "#9a6a00", "error": "#c0392b",
+    "warn_bg": "#fff6e0", "primary_text": "#ffffff",
 }
+DARK = {
+    "bg": "#141e2d", "base": "#1d2a3c", "card": "#1d2a3c", "input": "#182437",
+    "text": "#e5edf8", "border": "#34465e", "mid": "#27384e", "hover": "#2b405b",
+    "checked": "#294b76", "sel_bg": "#294b76", "sel_text": "#ffffff",
+    "disabled": "#91a2b9", "note": "#aab8cc", "header": "#233249",
+    "highlight": "#78adf5", "accent": "#78adf5",
+    "ok": "#8fce8f", "warning": "#f0c674", "error": "#ff9a9a",
+    "warn_bg": "#3a3122", "primary_text": "#141e2d",
+}
+
+_DARK = False
+
+
+def settings() -> QSettings:
+    return QSettings("SlipSurface", "SlipSurface Bearing")
+
+
+def is_dark() -> bool:
+    return _DARK
+
+
+def colors(dark: bool | None = None) -> dict:
+    """The active palette, or the one for the appearance asked for."""
+    return dict(DARK if (is_dark() if dark is None else dark) else LIGHT)
 
 
 def app_icon() -> QIcon:
     return QIcon(str(ASSETS_DIR / "app_icon.svg"))
+
+
+@cache
+def interface_font() -> QFont:
+    """Source Sans 3, bundled with the app (OFL), as in SlipSurfaceIQ LE.
+
+    Registering the TTFs also gives text on the headless/offscreen Qt platform,
+    whose font database is otherwise empty.
+    """
+    family = "Segoe UI"
+    for name in ("Regular", "SemiBold", "Bold", "Italic"):
+        font_id = QFontDatabase.addApplicationFont(
+            str(ASSETS_DIR / "fonts" / f"SourceSans3-{name}.ttf")
+        )
+        if font_id >= 0:
+            family = QFontDatabase.applicationFontFamilies(font_id)[0]
+    return QFont(family, 10)
 
 
 def symbol_icon() -> QIcon:
@@ -44,526 +83,207 @@ def module_icon() -> QIcon:
     return QIcon(str(ASSETS_DIR / "bearing.svg"))
 
 
-NORDIC_DARK_QSS = """
+QSS = """
 QWidget {
-    background: #2B303B;
-    color: #EDF1F7;
-    font-family: "Segoe UI", "Inter", "DejaVu Sans", sans-serif;
-    font-size: 12px;
+    background: $bg; color: $text;
+    font-family: "Source Sans 3", "Segoe UI", "DejaVu Sans", sans-serif;
+    font-size: 13px;
 }
-QMainWindow, QSplitter, QScrollArea, QStackedWidget, QTabWidget::pane {
-    background: #2B303B;
+QMainWindow, QDialog, QSplitter, QScrollArea, QStackedWidget { background: $bg; }
+QMenuBar, QMenu, QToolBar { background: $base; color: $text; }
+QMenuBar { border-bottom: 1px solid $border; }
+QMenuBar::item { padding: 6px 10px; background: transparent; }
+QMenuBar::item:selected, QMenu::item:selected { background: $sel_bg; color: $sel_text; }
+QMenu { border: 1px solid $border; padding: 4px 0; }
+QMenu::item { padding: 7px 26px; }
+QMenu::separator { height: 1px; background: $border; margin: 4px 10px; }
+QToolBar { spacing: 4px; padding: 5px; border: 0; border-bottom: 1px solid $border; }
+QToolBar::separator { background: $border; width: 1px; margin: 5px; }
+QToolButton, QPushButton {
+    background: $base; color: $text;
+    border: 1px solid $border; border-radius: 6px;
+    padding: 5px 10px; min-height: 20px;
 }
-QMenuBar {
-    background: #303744;
-    color: #EDF1F7;
-    padding: 2px 6px;
-    border-bottom: 1px solid #465463;
+QToolButton:hover, QPushButton:hover { background: $hover; border-color: $mid; }
+QToolButton:checked, QPushButton:checked {
+    background: $checked; color: $sel_text; border-color: $highlight;
 }
-QMenuBar::item {
-    padding: 5px 11px;
-    border-radius: 5px;
+QToolButton:disabled, QPushButton:disabled { background: $mid; color: $disabled; }
+QToolButton:focus, QPushButton:focus { border-color: $highlight; }
+QToolButton[workflowStep="true"] {
+    border: 1px solid transparent; background: transparent;
+    font-size: 13px; padding: 6px 10px;
 }
-QMenuBar::item:selected, QMenuBar::item:pressed {
-    background: #414B5D;
-    color: #EDF1F7;
+QToolButton[workflowStep="true"]:hover { background: $hover; }
+QToolButton[workflowStep="true"]:checked {
+    background: $checked; color: $sel_text; font-weight: 600;
 }
-QMenu {
-    background: #363E4D;
-    color: #EDF1F7;
-    border: 1px solid #586676;
-    padding: 4px 0px;
+QToolButton[primaryAction="true"], QPushButton#settlePrimaryBtn {
+    background: $highlight; color: $primary_text;
+    border-color: $highlight; font-weight: 600;
 }
-QMenu::item {
-    padding: 7px 26px 7px 16px;
+QToolButton[primaryAction="true"]:hover, QPushButton#settlePrimaryBtn:hover {
+    background: $accent; border-color: $accent;
 }
-QMenu::item:selected {
-    color: #EDF1F7;
-    background: #385960;
+QToolButton[primaryAction="true"]:disabled, QPushButton#settlePrimaryBtn:disabled {
+    background: $mid; color: $disabled; border-color: $border;
 }
-QMenu::separator {
-    height: 1px;
-    background: #586676;
-    margin: 4px 10px;
+QPushButton#settleSecondaryBtn { background: $base; }
+QPushButton#settleDangerBtn { color: $error; border-color: $error; }
+QPushButton#settleDangerBtn:hover { background: $warn_bg; }
+QPushButton#settleLangBtn { color: $accent; font-weight: 600; }
+QScrollArea#action_rail, QWidget#action_rail_content { background: $base; border: none; }
+QScrollArea#action_rail { border-right: 1px solid $border; }
+QLabel[railHeading="true"] {
+    color: $disabled; font-size: 10px; font-weight: 600; padding: 2px 0;
+    background: transparent;
 }
-QStatusBar {
-    background: #303744;
-    color: #C2CCD9;
-    border-top: 1px solid #586676;
-    padding: 2px 8px;
+QToolButton[railButton="true"] {
+    background: transparent; border: 1px solid transparent; padding: 4px;
 }
-QToolTip {
-    color: #EDF1F7;
-    background: #414B5D;
-    border: 1px solid #8FC9C3;
-    padding: 6px 8px;
-    border-radius: 5px;
+QToolButton[railButton="true"]:hover { background: $hover; }
+QToolButton[railButton="true"]:checked { background: $checked; border-color: $highlight; }
+QToolButton[railButton="true"]:disabled { background: transparent; }
+QLabel[note="true"], QLabel#settleHintLabel, QLabel#settleFieldUnit {
+    color: $note; background: transparent;
 }
-QPushButton {
-    color: #EDF1F7;
-    background: #414B5D;
-    border: 1px solid #586676;
-    border-radius: 8px;
-    min-height: 26px;
-    padding: 5px 12px;
+QLineEdit, QComboBox, QPlainTextEdit, QTextEdit, QAbstractItemView {
+    background: $input; color: $text;
+    selection-background-color: $sel_bg; selection-color: $sel_text;
+    border: 1px solid $border; border-radius: 3px; padding: 4px;
 }
-QPushButton:hover {
-    background: #4F5D72;
-    border-color: #8FC9C3;
+QSpinBox, QDoubleSpinBox {
+    background: $input; color: $text; min-height: 24px;
+    border: 1px solid $border; border-radius: 3px;
 }
-QPushButton:pressed {
-    background: #385960;
+QSpinBox QLineEdit, QDoubleSpinBox QLineEdit { padding: 0; border: none; }
+QAbstractItemView::item:selected { background: $sel_bg; color: $sel_text; }
+QHeaderView::section {
+    background: $header; color: $text; padding: 6px; border: 1px solid $border;
 }
-QPushButton:focus {
-    border: 1px solid #8FC9C3;
+QTableWidget, QTableView, QTreeWidget, QListWidget {
+    border: 1px solid $border; alternate-background-color: $header;
+    gridline-color: $border;
 }
-QPushButton:disabled {
-    color: #8E9CAD;
-    background: #333B48;
-    border-color: #465263;
-}
-QLineEdit, QDoubleSpinBox, QSpinBox, QComboBox, QTextEdit, QPlainTextEdit {
-    color: #EDF1F7;
-    background: #262D39;
-    border: 1px solid #586676;
-    border-radius: 7px;
-    selection-background-color: #385960;
-    selection-color: #FFFFFF;
-    padding: 4px 8px;
-    min-height: 24px;
-}
-QLineEdit:focus, QDoubleSpinBox:focus, QSpinBox:focus, QComboBox:focus,
-QTextEdit:focus, QPlainTextEdit:focus {
-    border: 1px solid #8FC9C3;
-}
-QDoubleSpinBox:disabled, QSpinBox:disabled, QComboBox:disabled, QLineEdit:disabled {
-    color: #7E8C9E;
-    background: #2B313D;
-    border-color: #424E5E;
-}
-QComboBox QAbstractItemView {
-    color: #EDF1F7;
-    background: #303744;
-    selection-background-color: #385960;
-    selection-color: #FFFFFF;
-    border: 1px solid #586676;
-    outline: none;
-}
-QComboBox::drop-down {
-    background: #363E4D;
-    border: 0px;
-    border-top-right-radius: 6px;
-    border-bottom-right-radius: 6px;
-    width: 22px;
-}
-QTabWidget::pane {
-    border: 1px solid #586676;
-    border-radius: 8px;
-    background: #303744;
-    top: -1px;
-}
-QTabBar::tab {
-    color: #C2CCD9;
-    background: #303744;
-    padding: 8px 14px;
-    border: 1px solid #495769;
-    border-bottom: 0px;
-    border-top-left-radius: 7px;
-    border-top-right-radius: 7px;
-    margin-right: 3px;
-    font-weight: 500;
-}
-QTabBar::tab:hover:!selected {
-    color: #EDF1F7;
-    background: #414B5D;
-}
+QTabWidget::pane { border: 1px solid $border; background: $base; }
+QTabBar::tab { background: $header; color: $text; padding: 8px 13px; }
 QTabBar::tab:selected {
-    color: #D9FAF5;
-    background: #385960;
-    border-color: #8FC9C3;
-    font-weight: 600;
+    background: $base; color: $sel_text; border-bottom: 2px solid $highlight;
 }
 QGroupBox {
-    color: #EDF1F7;
-    font-weight: 600;
-    background: #363E4D;
-    border: 1px solid #586676;
-    border-radius: 9px;
-    margin-top: 16px;
-    padding: 12px 10px 10px 10px;
+    border: 1px solid $border; border-radius: 6px;
+    margin-top: 12px; padding-top: 10px; background: $card;
 }
 QGroupBox::title {
-    subcontrol-origin: margin;
-    left: 12px;
-    padding: 0px 7px;
-    color: #8FC9C3;
+    subcontrol-origin: margin; left: 8px; padding: 0 4px;
+    color: $note; font-weight: 600; background: transparent;
 }
-QGroupBox QLabel {
-    background: transparent;
+QCheckBox, QRadioButton { background: transparent; }
+QSplitter::handle { background: $mid; }
+QStatusBar { background: $base; color: $text; border-top: 1px solid $border; }
+QStatusBar::item { border: none; }
+QToolButton[statusToggle="true"] {
+    background: transparent; color: $disabled; font-size: 12px;
+    border: 1px solid transparent; padding: 2px 6px; font-weight: 600;
 }
-QTableWidget, QTableView {
-    color: #EDF1F7;
-    background: #2B323F;
-    alternate-background-color: #333B4B;
-    selection-background-color: #385960;
-    selection-color: #FFFFFF;
-    gridline-color: #4B5969;
-    border: 1px solid #586676;
-    border-radius: 7px;
-}
-QHeaderView::section {
-    background: #414B5D;
-    color: #EDF1F7;
-    border: 0px;
-    border-right: 1px solid #586676;
-    border-bottom: 1px solid #586676;
-    padding: 6px 8px;
-    font-weight: 600;
-}
-QTableCornerButton::section {
-    background: #414B5D;
-    border: 1px solid #586676;
-}
-QScrollBar:vertical {
-    background: #2B303B;
-    width: 11px;
-    margin: 0px;
-}
-QScrollBar::handle:vertical {
-    background: #586676;
-    border-radius: 5px;
-    min-height: 28px;
-}
-QScrollBar::handle:vertical:hover {
-    background: #738498;
-}
-QScrollBar:horizontal {
-    background: #2B303B;
-    height: 11px;
-    margin: 0px;
-}
-QScrollBar::handle:horizontal {
-    background: #586676;
-    border-radius: 5px;
-    min-width: 28px;
-}
-QScrollBar::add-line, QScrollBar::sub-line {
-    height: 0px;
-    width: 0px;
-}
-QScrollBar::add-page, QScrollBar::sub-page {
-    background: none;
-}
-QCheckBox {
-    color: #EDF1F7;
-    spacing: 8px;
-    background: transparent;
-}
-QCheckBox::indicator {
-    width: 15px;
-    height: 15px;
-    border-radius: 3px;
-}
-QCheckBox::indicator:checked {
-    background: #8FC9C3;
-    border: 1px solid #8FC9C3;
-}
-QCheckBox::indicator:unchecked {
-    background: #262D39;
-    border: 1px solid #8D9BA9;
-}
-QProgressBar {
-    color: #EDF1F7;
-    background: #262D39;
-    border: 1px solid #586676;
-    border-radius: 6px;
-    text-align: center;
-    min-height: 20px;
-}
-QProgressBar::chunk {
-    background: #8FC9C3;
-    border-radius: 5px;
-}
-QSplitter::handle:horizontal {
-    background: #465463;
-    width: 6px;
-    margin: 4px 1px;
-    border-radius: 3px;
-}
-QSplitter::handle:horizontal:hover {
-    background: #8FC9C3;
-}
-QSplitter::handle:vertical {
-    background: #465463;
-    height: 6px;
-    margin: 1px 4px;
-    border-radius: 3px;
-}
-QSplitter::handle:vertical:hover {
-    background: #8FC9C3;
-}
+QToolButton[statusToggle="true"]:checked { background: $checked; color: $sel_text; }
+QToolButton[statusToggle="true"]:hover { background: $hover; }
+QScrollBar:vertical { width: 10px; background: $bg; margin: 0; }
+QScrollBar:horizontal { height: 10px; background: $bg; margin: 0; }
+QScrollBar::handle { background: $border; border-radius: 4px; }
+QScrollBar::handle:vertical { min-height: 30px; }
+QScrollBar::handle:horizontal { min-width: 30px; }
+QScrollBar::handle:hover { background: $disabled; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+QProgressBar { background: $header; color: $text; border: 0; text-align: center; }
+QProgressBar::chunk { background: $highlight; }
+QToolTip { background: $text; color: $bg; border: 0; padding: 5px; }
 
-/* Header / Toolbar */
-QFrame#settleHeaderBar {
-    background: #303744;
-    border: 1px solid #586676;
-    border-left: 4px solid #8FC9C3;
-    border-radius: 11px;
+/* ---- Bearing workbench widgets ---------------------------------------- */
+QFrame#settleMetricCard {
+    background: $card; border: 1px solid $border; border-radius: 8px;
 }
-QFrame#settleHeaderBar QLabel {
-    background: transparent;
-    border: none;
+QFrame#settleMetricCard[checkState="ok"] { border-left: 4px solid $ok; }
+QFrame#settleMetricCard[checkState="bad"] { border-left: 4px solid $error; }
+QFrame#settleMetricCard[checkState="warn"] { border-left: 4px solid $warning; }
+QLabel#settleMetricTitle { color: $note; font-size: 11px; background: transparent; }
+QLabel#settleMetricValue {
+    color: $text; font-size: 20px; font-weight: 600; background: transparent;
 }
-QLabel#settleBrandTitle {
-    color: #EDF1F7;
-    font-size: 16px;
-    font-weight: 800;
+QLabel#settleMetricValue[checkState="ok"] { color: $ok; }
+QLabel#settleMetricValue[checkState="bad"] { color: $error; }
+QLabel#settleMetricValue[checkState="warn"] { color: $warning; }
+QLabel#settleMetricSub { color: $note; font-size: 11px; background: transparent; }
+QFrame#settleInfoStrip, QFrame#settleSectionPanel {
+    background: $card; border: 1px solid $border; border-radius: 8px;
 }
-QLabel#settleBrandSubtitle {
-    color: #C2CCD9;
-    font-size: 11px;
+QFrame#settleInfoStrip { background: $mid; }
+QLabel#settleSectionHeading { color: $text; font-weight: 600; background: transparent; }
+QPlainTextEdit#settleReportText, QTableWidget#settleReportText {
+    background: $base; font-family: Consolas, "DejaVu Sans Mono", monospace;
+    font-size: 12px;
 }
-QLabel#settleIconBadge {
-    background: #363E4D;
-    border: 1px solid #586676;
-    border-radius: 9px;
+QFrame#settleWarningBanner {
+    background: $warn_bg; border: 1px solid $warning; border-radius: 6px;
 }
-QPushButton#settlePrimaryBtn {
-    background: #8FC9C3;
-    color: #17292E;
-    border: 1px solid #8FC9C3;
-    font-weight: 700;
-    padding: 6px 16px;
-    min-height: 28px;
-}
-QPushButton#settlePrimaryBtn:hover {
-    background: #A9DEDA;
-    border-color: #A9DEDA;
-}
-QPushButton#settlePrimaryBtn:pressed {
-    background: #77B7B0;
-}
-QPushButton#settleSecondaryBtn {
-    color: #D9FAF5;
-    background: #385960;
-    border: 1px solid #649E9B;
-    font-weight: 600;
-}
-QPushButton#settleSecondaryBtn:hover {
-    background: #456D75;
-    border-color: #8FC9C3;
-}
-QPushButton#settleDangerBtn {
-    background: #493C43;
-    border: 1px solid #996977;
-    color: #F5DDE1;
-}
-QPushButton#settleDangerBtn:hover {
-    background: #5C4953;
-    border-color: #E6949D;
-}
-QPushButton#settleLangBtn {
-    background: #363E4D;
-    border: 1px solid #586676;
-    color: #EDF1F7;
-    font-weight: 600;
-}
-QPushButton#settleLangBtn:hover {
-    background: #385960;
-    border-color: #8FC9C3;
-}
-
-/* Pill buttons for chart & study views */
-QPushButton#settlePillBtn {
-    background: #303744;
-    color: #C2CCD9;
-    border: 1px solid #4F5D6E;
-    border-radius: 14px;
-    padding: 4px 12px;
-    min-height: 22px;
-    font-size: 11px;
-}
-QPushButton#settlePillBtn:hover {
-    background: #414B5D;
-    color: #EDF1F7;
-    border-color: #8FC9C3;
-}
-QPushButton#settlePillBtn:checked {
-    background: #385960;
-    color: #D9FAF5;
-    border: 1px solid #8FC9C3;
-    font-weight: 700;
-}
-
-/* Plot toolbar buttons */
 QFrame#settlePlotToolbar {
-    background: #303744;
-    border: 1px solid #4F5D6E;
-    border-radius: 8px;
-}
-QFrame#settlePlotToolbar QLabel {
-    background: transparent;
-    color: #C2CCD9;
-    font-size: 11px;
+    background: $header; border: 1px solid $border; border-radius: 6px;
 }
 QPushButton#settlePlotToolBtn {
-    background: #363E4D;
-    color: #EDF1F7;
-    border: 1px solid #586676;
-    border-radius: 6px;
-    padding: 3px 9px;
-    min-height: 22px;
-    font-size: 11px;
+    background: transparent; border: 1px solid transparent; padding: 3px 8px;
 }
-QPushButton#settlePlotToolBtn:hover {
-    background: #475468;
-    border-color: #8FC9C3;
-}
-QPushButton#settlePlotToolBtn:checked {
-    background: #385960;
-    color: #D9FAF5;
-    border-color: #8FC9C3;
-}
-
-/* KPI Metric Cards */
-QFrame#settleMetricCard {
-    background: #363E4D;
-    border: 1px solid #586676;
-    border-left: 4px solid #8FC9C3;
-    border-radius: 9px;
-}
-QFrame#settleMetricCard[checkState="ok"] {
-    border-left: 4px solid #A3BE8C;
-}
-QFrame#settleMetricCard[checkState="bad"] {
-    border-left: 4px solid #E6949D;
-}
-QFrame#settleMetricCard[checkState="warn"] {
-    border-left: 4px solid #EBCB8B;
-}
-QFrame#settleMetricCard[checkState="na"] {
-    border-left: 4px solid #748294;
-}
-QFrame#settleMetricCard QLabel {
-    background: transparent;
-    border: none;
-}
-QLabel#settleMetricTitle {
-    color: #C2CCD9;
-    font-size: 11px;
-    font-weight: 500;
-}
-QLabel#settleMetricValue {
-    color: #EDF1F7;
-    font-size: 19px;
-    font-weight: 750;
-}
-QLabel#settleMetricValue[checkState="ok"] {
-    color: #A3BE8C;
-}
-QLabel#settleMetricValue[checkState="bad"] {
-    color: #E6949D;
-}
-QLabel#settleMetricSub {
-    color: #9AA8B8;
-    font-size: 11px;
-}
-
-/* Stress summary strip & info badges */
-QFrame#settleInfoStrip {
-    background: #303744;
-    border: 1px solid #4F5D6E;
-    border-radius: 8px;
-}
-QFrame#settleInfoStrip QLabel {
-    background: transparent;
-    color: #C2CCD9;
-}
-QLabel#settleHintLabel {
-    color: #C2CCD9;
-    background: #303744;
-    border: 1px solid #4B5969;
-    border-radius: 7px;
-    padding: 7px 10px;
-}
-QLabel#settleDepthBadge {
-    color: #D9FAF5;
-    background: #385960;
-    border: 1px solid #649E9B;
-    border-radius: 7px;
+QPushButton#settlePlotToolBtn:hover { background: $hover; }
+QPushButton#settlePlotToolBtn:checked { background: $checked; border-color: $highlight; }
+QPushButton#settlePillBtn {
+    background: $base; border: 1px solid $border; border-radius: 10px;
     padding: 4px 10px;
-    font-weight: 600;
 }
-QLabel#settleFieldUnit {
-    color: #C2CCD9;
-    background: transparent;
-    min-width: 34px;
+QPushButton#settlePillBtn:hover { background: $hover; }
+QPushButton#settlePillBtn:checked {
+    background: $checked; color: $sel_text; border-color: $highlight; font-weight: 600;
 }
-
-/* Warning banner */
-QFrame#settleWarningBanner {
-    background: #4D423A;
-    border: 1px solid #EBCB8B;
-    border-left: 4px solid #EBCB8B;
-    border-radius: 8px;
-}
-QFrame#settleWarningBanner QLabel {
-    background: transparent;
-    color: #F6DFB3;
-}
-
-/* Tables & Report Text */
-QFrame#settleSectionPanel {
-    background: #363E4D;
-    border: 1px solid #586676;
-    border-radius: 9px;
-}
-QFrame#settleSectionPanel QLabel {
-    background: transparent;
-}
-QLabel#settleSectionHeading {
-    color: #8FC9C3;
-    font-size: 12px;
-    font-weight: 700;
-}
-QTextEdit#settleReportText, QPlainTextEdit#settleReportText {
-    background: #262D39;
-    color: #EDF1F7;
-    border: 1px solid #586676;
-    border-radius: 8px;
-    padding: 10px;
-    font-family: "JetBrains Mono", "Cascadia Mono", "DejaVu Sans Mono", monospace;
-    font-size: 11px;
-}
-
-/* About Dialog */
-QDialog#settleAboutDialog {
-    background: #2B303B;
-}
-QFrame#settleAboutHero {
-    background: #303744;
-    border: 1px solid #586676;
-    border-radius: 12px;
-}
-QFrame#settleAboutHero QLabel {
-    background: transparent;
-    border: none;
-}
-QLabel#settleAboutTitle {
-    color: #EDF1F7;
-    font-size: 21px;
-    font-weight: 750;
-}
-QLabel#settleAboutDescriptor {
-    color: #C2CCD9;
-}
-QLabel#settleAboutEdition {
-    color: #8FC9C3;
-    font-weight: 600;
-}
+QFrame#settleHeaderBar { background: $header; border: 1px solid $border; border-radius: 8px; }
+QLabel#settleBrandTitle { font-size: 16px; font-weight: 700; background: transparent; }
+QLabel#settleBrandSubtitle { color: $note; background: transparent; }
+QLabel#settleIconBadge { background: $checked; border-radius: 8px; }
+QDialog#settleAboutDialog { background: $bg; }
+QFrame#settleAboutHero { background: $header; border: 1px solid $border; border-radius: 8px; }
+QLabel#settleAboutTitle { font-size: 20px; font-weight: 700; background: transparent; }
+QLabel#settleAboutDescriptor { color: $note; background: transparent; }
+QLabel#settleAboutEdition { color: $accent; font-weight: 600; background: transparent; }
 """
 
 
-def stylesheet() -> str:
-    """Return the sole Nordic Dark QSS stylesheet."""
-    return NORDIC_DARK_QSS
+def stylesheet(dark: bool | None = None) -> str:
+    """The application QSS for the asked (or current) appearance."""
+    return Template(QSS).substitute(colors(dark))
+
+
+def apply_theme(dark: bool | None = None) -> bool:
+    """Apply the palette, font and QSS; persist the choice. Returns `dark`."""
+    global _DARK
+    if dark is None:
+        dark = settings().value("dark", False, type=bool)
+    _DARK = bool(dark)
+    settings().setValue("dark", _DARK)
+    app = QApplication.instance()
+    if app is None:
+        return _DARK
+    c = colors()
+    pal = QPalette()
+    for role in (QPalette.Window, QPalette.Button):
+        pal.setColor(role, QColor(c["bg"]))
+    for role in (QPalette.Base, QPalette.AlternateBase, QPalette.ToolTipBase):
+        pal.setColor(role, QColor(c["base"]))
+    for role in (QPalette.Text, QPalette.WindowText, QPalette.ButtonText, QPalette.ToolTipText):
+        pal.setColor(role, QColor(c["text"]))
+        pal.setColor(QPalette.Disabled, role, QColor(c["disabled"]))
+    pal.setColor(QPalette.Highlight, QColor(c["highlight"]))
+    pal.setColor(QPalette.HighlightedText, QColor("#ffffff"))
+    pal.setColor(QPalette.PlaceholderText, QColor(c["disabled"]))
+    pal.setColor(QPalette.Mid, QColor(c["border"]))
+    app.setPalette(pal)
+    app.setFont(interface_font())
+    app.setStyleSheet(stylesheet())
+    return _DARK

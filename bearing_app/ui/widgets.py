@@ -168,7 +168,9 @@ class DataTable(QWidget):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(8)
 
-        bar = QHBoxLayout()
+        self.toolbar = QWidget(self)
+        bar = QHBoxLayout(self.toolbar)
+        bar.setContentsMargins(0, 0, 0, 0)
         bar.setSpacing(6)
         self.btn_add = QPushButton(say(lang, "+ Row", "+ Satır"))
         self.btn_dup = QPushButton(say(lang, "Duplicate", "Çoğalt"))
@@ -188,7 +190,7 @@ class DataTable(QWidget):
         for btn in (self.btn_add, self.btn_dup, self.btn_up, self.btn_down, self.btn_del):
             bar.addWidget(btn)
         bar.addStretch(1)
-        layout.addLayout(bar)
+        layout.addWidget(self.toolbar)
 
         self.table = QTableWidget(self)
         self.table.setColumnCount(len(self.columns))
@@ -225,6 +227,10 @@ class DataTable(QWidget):
             layout.addWidget(lbl)
 
         self.set_rows(rows, emit=False)
+
+    def set_tools_visible(self, visible: bool) -> None:
+        """Hide the built-in row tools when the LE context toolbar drives them."""
+        self.toolbar.setVisible(visible)
 
     def _on_item_changed(self, _item) -> None:
         if not self._building:

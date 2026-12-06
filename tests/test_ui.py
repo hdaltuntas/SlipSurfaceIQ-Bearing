@@ -135,6 +135,7 @@ def test_soil_step_has_layer_tools(window, qapp):
                    window.act_tbl_down, window.act_tbl_del):
         assert action in actions
     table = window._current_table()
+    assert not table.toolbar.isVisible()      # the context toolbar owns the tools
     before = table.table.rowCount()
     window.act_tbl_add.trigger()
     qapp.processEvents()

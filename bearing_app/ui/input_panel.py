@@ -392,6 +392,7 @@ class InputPanel(QWidget):
 
         self.tabs = QTabWidget()
         self.tab_names: list[str] = []
+        self.table_tab_names: list[str] = []
         layout.addWidget(self.tabs, 1)
 
     def build_from_meta(self, meta: dict, values: dict | None = None, lang: str = "tr") -> None:
@@ -408,6 +409,7 @@ class InputPanel(QWidget):
         try:
             self.tabs.clear()
             self.tab_names.clear()
+            self.table_tab_names.clear()
             self._field_widgets.clear()
             self._field_rows.clear()
             self._group_boxes.clear()
@@ -444,6 +446,9 @@ class InputPanel(QWidget):
 
     def _add_table_tab(self, name: str, tbl: DataTable) -> None:
         self.tab_names.append(name)
+        self.table_tab_names.append(name)
+        # the LE context toolbar owns the row tools, not the table itself
+        tbl.set_tools_visible(False)
         if HAS_GENERATE and name == "layers":
             page = QWidget()
             vbox = QVBoxLayout(page)

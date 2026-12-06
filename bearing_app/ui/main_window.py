@@ -371,7 +371,7 @@ class MainWindow(QMainWindow):
         self.set_step(max(tabs.currentIndex(), 0), emit=False)
 
     def _populate_context(self, toolbar: QToolBar, name: str) -> None:
-        if name == "soil" or name in self.input_panel._tables:
+        if name in self.input_panel.table_tab_names:
             for action in (self.act_tbl_add, self.act_tbl_dup, self.act_tbl_up,
                            self.act_tbl_down, self.act_tbl_del):
                 toolbar.addAction(action)
